@@ -4181,8 +4181,13 @@
 
     var rightGroup = document.createElement("div");
     rightGroup.className = "sp-btn-group-right";
-    var editSubBtn = panel.querySelector(".sp-edit-subpage-btn");
-    if (editSubBtn) rightGroup.appendChild(editSubBtn);
+    if (!c.isSub) {
+      var editSubBtn = document.createElement("button");
+      editSubBtn.className = "sp-action-btn sp-edit-subpage-btn";
+      editSubBtn.textContent = "Edit Subpage";
+      editSubBtn.addEventListener("click", function () { closeSettings(); enterSubpage(slot); });
+      rightGroup.appendChild(editSubBtn);
+    }
     var saveBtn = document.createElement("button");
     saveBtn.className = "sp-action-btn sp-save-btn";
     saveBtn.textContent = "Save";
