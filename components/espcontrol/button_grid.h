@@ -33,6 +33,8 @@ inline int bounded_grid_slots(int num_slots) {
   return num_slots > MAX_GRID_SLOTS ? MAX_GRID_SLOTS : num_slots;
 }
 
+extern lv_obj_t* global_sub_scrs[MAX_GRID_SLOTS];
+
 // LVGL widget handles for one button slot on the main grid
 struct BtnSlot {
   esphome::text::Text *config;       // persisted config string (entity;label;icon;...)
@@ -42,6 +44,7 @@ struct BtnSlot {
   lv_obj_t *sensor_container;       // flex row shown when sensor overlay is active
   lv_obj_t *sensor_lbl;             // numeric sensor value
   lv_obj_t *unit_lbl;               // unit suffix (°C, %, etc.)
+  lv_obj_t *sub_scr;                // subpage screen, if any
 };
 
 // Extract the Nth semicolon-delimited field from a config string
@@ -3395,8 +3398,22 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx);
 
 // Handle a main-grid button press: dispatch push event, subpage nav,
 // slider toggle, or entity toggle based on the config string.
+inline lv_obj_t* get_subpage_screen(int slot_num) {
+  if (slot_num < 1 || slot_num > MAX_GRID_SLOTS) return nullptr;
+  return global_sub_scrs[slot_num - 1];
+}
+
+inline void handle_button_long_press(lv_obj_t *sub_scr, std::function<void()> default_action) {
+  if (sub_scr) {
+    lv_scr_load_anim(sub_scr, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
+  } else {
+    default_action();
+  }
+}
+
 inline void handle_button_click(const std::string &cfg, int slot_num,
                                 lv_obj_t *btn_obj,
+                                lv_obj_t *sub_scr,
                                 bool developer_experimental_features = false) {
   ParsedCfg p = parse_cfg(cfg);
   if (!experimental_card_enabled(p, developer_experimental_features)) return;
@@ -3424,7 +3441,6 @@ inline void handle_button_click(const std::string &cfg, int slot_num,
     kv2.value = decltype(kv2.value)(slot_buf);
     esphome::api::global_api_server->send_homeassistant_action(req);
   } else if (p.type == "subpage") {
-    lv_obj_t *sub_scr = (lv_obj_t *)lv_obj_get_user_data(btn_obj);
     if (sub_scr)
       lv_scr_load_anim(sub_scr, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
   } else if (p.type == "climate") {
@@ -5925,8 +5941,8 @@ inline void grid_phase2(
 
   for (int si = 0; si < NS; si++) {
     ParsedCfg p = parse_cfg(slots[si].config->state);
-    if (p.type != "subpage") continue;
-    bool sp_indicator = p.sensor == "indicator" && p.entity.empty();
+    bool is_subpage_type = (p.type == "subpage");
+    bool sp_indicator = is_subpage_type && p.sensor == "indicator" && p.entity.empty();
 
     bool sp_has_icon_on = !p.icon_on.empty() && p.icon_on != "Auto";
     const char* sp_icon_on_glyph = sp_has_icon_on ? find_icon(p.icon_on.c_str()) : nullptr;
@@ -5942,9 +5958,11 @@ inline void grid_phase2(
       optional_text_state(sp_ext3_configs, si);
     if (sp_cfg.empty()) continue;
 
+    std::string sp_order_str = get_subpage_order(sp_cfg);
+    if (sp_order_str.empty()) continue;
+
     auto sp_btns = parse_subpage_config(sp_cfg);
     if (sp_btns.empty()) continue;
-    std::string sp_order_str = get_subpage_order(sp_cfg);
 
     SubpageOrder sp_ord;
     parse_subpage_order(sp_order_str, NS, sp_btns.size(), sp_ord);
@@ -6343,7 +6361,8 @@ inline void grid_phase2(
       }
     }
 
-    lv_obj_set_user_data(slots[si].btn, (void *)sub_scr);
+    slots[si].sub_scr = sub_scr;
+    global_sub_scrs[si] = sub_scr;
   }
   refresh_weather_forecast_cards();
   ESP_LOGI("sensors", "Phase 2: done (%lu ms)", esphome::millis());

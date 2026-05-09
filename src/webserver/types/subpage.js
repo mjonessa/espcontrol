@@ -285,8 +285,6 @@ registerButtonType("subpage", {
       setMode(this.checked ? (mode === "off" ? "icon" : mode) : "off", true);
     });
     setMode(mode, false);
-
-    appendEditSubpageButton(panel, slot);
   },
   renderPreview: function (b, helpers) {
     var label = b.label || b.entity || "Configure";
@@ -329,11 +327,3 @@ registerButtonType("subpage", {
     helpers.addCtxItem("cog", "Edit Subpage", function () { enterSubpage(slot); });
   },
 });
-
-function appendEditSubpageButton(panel, slot) {
-  var configBtn = document.createElement("button");
-  configBtn.className = "sp-action-btn sp-edit-subpage-btn";
-  configBtn.textContent = "Edit Subpage";
-  configBtn.addEventListener("click", function () { closeSettings(); enterSubpage(slot); });
-  panel.appendChild(configBtn);
-}
